@@ -4,7 +4,7 @@ Dipakai oleh siapkan_dataset.py, latih_svm.py, DAN aplikasi (app.py), supaya
 pelatihan dan aplikasi pasti memakai proses yang sama (tanpa blur tambahan).
 
 Masukan : citra BGR 256x256, latar sudah PUTIH (hasil rembg).
-Keluaran: vektor 69 fitur = 12 morfologi + 57 HSV.
+Keluaran: vektor 21 fitur = 12 morfologi + 9 statistik HSV (mean, std, skewness untuk H, S, V).
 """
 import cv2, numpy as np
 from skimage.measure import label, regionprops
@@ -120,12 +120,9 @@ def fitur_hsv(hsv, solid):
         if len(v) == 0: f += [0, 0, 0]; continue
         m, s = v.mean(), v.std()
         f += [m, s, np.mean(((v - m) / (s + 1e-6)) ** 3)]
-    for i, rng in enumerate(([0, 180], [0, 256], [0, 256])):
-        h = cv2.calcHist([hsv], [i], solid, [16], rng).flatten()
-        f += (h / (h.sum() + 1e-6)).tolist()
     return np.array(f, np.float32)
 
-def ekstrak_69(img_putih_bgr):
+def ekstrak_21(img_putih_bgr):
     """img_putih_bgr: citra 256x256 latar putih (tanpa CLAHE). CLAHE diterapkan di sini."""
     img = clahe(img_putih_bgr)
     hsv, solid, nek, c = mask_daun_nekrosis(img)
