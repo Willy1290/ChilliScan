@@ -181,7 +181,8 @@ def load_model(mode):
     try:
         bundle = joblib.load(path_model(mode))
         return bundle["model"], bundle["scaler"], bundle["encoder"]
-    except Exception:
+    except Exception as e:
+        st.session_state["_err_model"] = f"{type(e).__name__}: {e}"
         return None, None, None
 
 @st.cache_resource
@@ -203,7 +204,7 @@ def ambil_metrik(mode):
     return None if d.empty else d.iloc[0]
 
 def ekstrak(img_bgr):
-    """CLAHE -> mask + morfologi -> 12 fitur morfologi + 57 fitur HSV = 69 fitur."""
+    """CLAHE -> mask + morfologi -> 12 fitur morfologi + 9 statistik HSV = 21 fitur."""
     img_pre = fc.clahe(img_bgr)
     hsv, solid, nek, c = fc.mask_daun_nekrosis(img_pre)
     fitur = np.concatenate([fc.fitur_morfologi(solid, nek, c), fc.fitur_hsv(hsv, solid)])
@@ -243,7 +244,7 @@ def prediksi_gambar(image_bgr, model, scaler, le):
 def hero(pilih):
     html(f"""<div class="hero"><div><div class="hero-t">Dashboard Analisis Daun Cabai</div>
     <div class="hero-s">Deteksi tingkat keparahan nekrosis berbasis AI</div></div>
-    <div class="chips"><span class="chip">SVM · RBF</span><span class="chip">69 fitur</span>
+    <div class="chips"><span class="chip">SVM · RBF</span><span class="chip">21 fitur</span>
     <span class="chip">Skenario {SK.replace('_', ':')}</span><span class="chip chip-on">{pilih}</span></div></div>""")
 
 def bagian(no, judul):
@@ -288,7 +289,7 @@ def halaman_deteksi(model, scaler, le, pilih):
         <div class="empty-t">Unggah foto daun cabai untuk memulai</div>
         <div class="empty-s">Format JPG/PNG. Gunakan foto satu daun dengan pencahayaan merata.</div>
         <div class="steps"><div class="step"><b>1</b>Unggah gambar</div><div class="step"><b>2</b>Hapus background</div>
-        <div class="step"><b>3</b>Ekstraksi 69 fitur</div><div class="step"><b>4</b>Klasifikasi SVM</div></div></div>""")
+        <div class="step"><b>3</b>Ekstraksi 21 fitur</div><div class="step"><b>4</b>Klasifikasi SVM</div></div></div>""")
         return
 
     file_bytes = up.getvalue()
@@ -346,13 +347,6 @@ def halaman_deteksi(model, scaler, le, pilih):
                     "Fitur Warna (HSV)": ["H Mean", "H Std", "H Skew", "S Mean", "S Std", "S Skew", "V Mean", "V Std", "V Skew"],
                     "Nilai": [f"{fitur[i]:.2f}" for i in range(12, 21)]
                 }), width="stretch", hide_index=True)
-                import plotly.express as px
-                hist_df = pd.DataFrame({"Bin": list(range(1, 17)) * 3, "Kanal": ["H"] * 16 + ["S"] * 16 + ["V"] * 16, "Proporsi": fitur[21:69]})
-                fig = px.bar(hist_df, x="Bin", y="Proporsi", color="Kanal", barmode="group", height=280,
-                             color_discrete_map={"H": "#0ea5e9", "S": "#22c55e", "V": "#f59e0b"})
-                fig.update_layout(margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-                                  legend=dict(orientation="h", y=1.1, x=0, title=None), yaxis=dict(gridcolor="#f1f5f9"))
-                st.plotly_chart(fig, width="stretch")
 
 def halaman_evaluasi(mode, pilih):
     bagian("📊", f"Evaluasi Performa Model ({pilih})")
@@ -371,7 +365,7 @@ def halaman_evaluasi(mode, pilih):
              + kpi("Akurasi Test", f"{m.test_acc*100:.2f}%", "🎯", "#0ea5e9", sub_acc)
              + kpi("Macro F1-Score", f"{m.macro_f1*100:.2f}%", "⚖️", "#22c55e", "Rata-rata F1 antar kelas")
              + kpi("Weighted F1", f"{m.weighted_f1*100:.2f}%", "📈", "#f59e0b", "Dibobot jumlah data tiap kelas")
-             + kpi("Data Latih / Uji", data_txt, "🗂️", "#6366f1", "Kernel RBF · 69 fitur")
+             + kpi("Data Latih / Uji", data_txt, "🗂️", "#6366f1", "Kernel RBF · 21 fitur")
              + '</div>')
 
     col_cm, col_lap = st.columns([1, 1], gap="large")
@@ -385,8 +379,8 @@ def halaman_evaluasi(mode, pilih):
         lap = os.path.join(HASIL, mode, f"laporan_{SK}.txt")
         if os.path.exists(lap): st.code(open(lap, encoding="utf8").read())
         else: st.warning("File laporan tidak ditemukan.")
-        html('<div class="note"><b>Fitur yang dipakai:</b> 69 fitur, terdiri dari 12 fitur morfologi (bentuk dan rasio nekrosis) '
-             'dan 57 fitur warna HSV (9 statistik + 48 histogram).</div>')
+        html('<div class="note"><b>Fitur yang dipakai:</b> 21 fitur, terdiri dari 12 fitur morfologi (bentuk dan rasio nekrosis) '
+             'dan 9 fitur statistik warna HSV (mean, std, skewness untuk H, S, V).</div>')
 
 def halaman_panduan(mode, pilih):
     bagian("📖", f"Panduan Tingkat Keparahan Nekrosis ({pilih})")
@@ -420,12 +414,16 @@ def main():
         html(f'<div class="kelas-note">{daftar}</div>')
         st.divider()
 
-        html(f'<div class="model-card"><div class="k">Model Aktif</div><div class="v">SVM (RBF) · 69 Fitur</div>'
+        html(f'<div class="model-card"><div class="k">Model Aktif</div><div class="v">SVM (RBF) · 21 Fitur</div>'
              f'<div class="s">Skenario {SK.replace("_", ":")} · {pilih}</div></div>')
 
     model, scaler, le = load_model(MODE)
     if model is None:
-        st.error(f"Gagal memuat model. Pastikan path `{path_model(MODE)}` benar.")
+        st.error("Gagal memuat model.")
+        pm = path_model(MODE)
+        st.code(f"Path   : {pm}\nAda    : {os.path.exists(pm)}\nUkuran : {os.path.getsize(pm) if os.path.exists(pm) else '-'} byte\n"
+                f"Isi model/: {os.listdir(os.path.dirname(HASIL)) if os.path.isdir(os.path.dirname(HASIL)) else 'folder tidak ada'}\n"
+                f"Error  : {st.session_state.get('_err_model','(tidak ada exception: file tidak ditemukan)')}")
         return
 
     hero(pilih)
