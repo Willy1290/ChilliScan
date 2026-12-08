@@ -1,9 +1,9 @@
                precision    recall  f1-score   support
 
-        berat      0.837     0.857     0.847        42
-ringan_sedang      0.953     0.898     0.925       157
-        sehat      0.950     0.990     0.969       192
+        berat      0.805     0.786     0.795        42
+ringan_sedang      0.897     0.892     0.895       157
+        sehat      0.943     0.953     0.948       192
 
-     accuracy                          0.939       391
-    macro avg      0.913     0.915     0.914       391
- weighted avg      0.939     0.939     0.938       391
+     accuracy                          0.910       391
+    macro avg      0.882     0.877     0.879       391
+ weighted avg      0.910     0.910     0.910       391
